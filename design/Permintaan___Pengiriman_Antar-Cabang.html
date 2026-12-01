@@ -1,0 +1,393 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Permintaan &amp; Pengiriman Antar-Cabang — OtoPart Distribusi</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="d7721aed0a6ea893===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#0369A1',
+        'on-info': '#FFFFFF',
+        'info-container': '#E0F2FE',
+        'on-info-container': '#0C4A6E',
+        'light-primary': '#00355F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F4C81',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#904D00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE932C',
+        'light-on-secondary-container': '#3C1C00',
+        'light-tertiary': '#532800',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#743B00',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9FE',
+        'light-on-background': '#191C1F',
+        'light-surface': '#F9F9FE',
+        'light-surface-dim': '#D9DADF',
+        'light-surface-bright': '#F9F9FE',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3F8',
+        'light-surface-container': '#EDEDF3',
+        'light-surface-container-high': '#E7E8ED',
+        'light-surface-container-highest': '#E2E2E7',
+        'light-on-surface': '#191C1F',
+        'light-surface-variant': '#DEE2ED',
+        'light-on-surface-variant': '#42474F',
+        'light-outline': '#727780',
+        'light-outline-variant': '#C2C7D1',
+        'light-inverse-surface': '#2E3034',
+        'light-inverse-on-surface': '#F0F0F5',
+        'light-inverse-primary': '#A0C9FF',
+        'dark-primary': '#A0C9FF',
+        'dark-on-primary': '#00325A',
+        'dark-primary-container': '#0F4C81',
+        'dark-on-primary-container': '#D2E4FF',
+        'dark-secondary': '#FFB77D',
+        'dark-on-secondary': '#4D2600',
+        'dark-secondary-container': '#D97707',
+        'dark-on-secondary-container': '#1F0C00',
+        'dark-tertiary': '#FFB780',
+        'dark-on-tertiary': '#4E2600',
+        'dark-tertiary-container': '#743B00',
+        'dark-on-tertiary-container': '#FFDCC4',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111317',
+        'dark-on-background': '#E2E2E7',
+        'dark-surface': '#111317',
+        'dark-surface-dim': '#111317',
+        'dark-surface-bright': '#37393D',
+        'dark-surface-container-lowest': '#0C0E12',
+        'dark-surface-container-low': '#191C1F',
+        'dark-surface-container': '#1D2023',
+        'dark-surface-container-high': '#282A2E',
+        'dark-surface-container-highest': '#333539',
+        'dark-on-surface': '#E2E2E7',
+        'dark-surface-variant': '#42474F',
+        'dark-on-surface-variant': '#C2C7D1',
+        'dark-outline': '#8C919A',
+        'dark-outline-variant': '#42474F',
+        'dark-inverse-surface': '#E2E2E7',
+        'dark-inverse-on-surface': '#2E3034',
+        'dark-inverse-primary': '#2D6197',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-screen flex bg-light-surface text-light-on-surface">
+    <!-- Persistent Sidebar -->
+    <aside class="w-64 shrink-0 min-h-screen bg-light-surface-container-lowest border-r border-light-outline-variant flex flex-col justify-between">
+      <div class="p-gutter-lg flex flex-col gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">hub</span>
+          </div>
+          <div class="min-w-0">
+            <p class="font-headline text-title-lg text-light-on-surface">OtoPart Distribusi</p>
+            <p class="font-body text-body-sm text-light-on-surface-variant">Basis Data Terdistribusi</p>
+          </div>
+        </div>
+
+        <nav aria-label="Navigasi utama" class="flex flex-col gap-gutter-xs">
+          <a href="../dashboard-stok/DashboardStokSinkronisasi.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">inventory_2</span>
+            <span class="font-label text-label-lg">Stok &amp; Sinkronisasi</span>
+          </a>
+          <a href="../transaksi-keluar/KasirTransaksiKeluar.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">point_of_sale</span>
+            <span class="font-label text-label-lg">Kasir &amp; Penjualan</span>
+          </a>
+          <a href="../transfer-antar-cabang/PermintaanPengirimanAntarCabang.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">local_shipping</span>
+            <span class="font-label text-label-lg">Transfer Antar-Cabang</span>
+          </a>
+          <a href="../transaksi-masuk/PenerimaanBarangQC.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">fact_check</span>
+            <span class="font-label text-label-lg">Penerimaan &amp; QC</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md border-t border-light-outline-variant bg-light-surface-container-low">
+        <div class="flex items-center justify-between gap-gutter-sm mb-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface-variant">Node Aktif</span>
+          <span class="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container">
+            <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-label text-label-md">Online</span>
+          </span>
+        </div>
+        <p class="font-title text-title-md text-light-on-surface">Pusat Bekasi &amp; Cabang</p>
+        <p class="font-mono text-mono-sm text-light-primary">BKS-01 ↔ BDG-03</p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <div>
+          <h1 class="font-headline text-headline-lg text-light-on-surface">Permintaan &amp; Pengiriman Antar-Cabang</h1>
+          <p class="font-body text-body-sm text-light-on-surface-variant">Alur PERMINTAAN_BARANG ke PENGIRIMAN_BARANG antar-node cabang</p>
+        </div>
+        <div class="flex items-center gap-gutter-md">
+          <span class="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container">
+            <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-label text-label-md">Master Bekasi Tersinkron</span>
+          </span>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg max-w-7xl w-full mx-auto">
+        <!-- Non-Sales Rule Banner -->
+        <section aria-label="Aturan transfer antar-cabang" class="bg-warning-container border border-light-outline-variant rounded-md px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
+          <span class="material-symbols-outlined text-warning text-headline-md" aria-hidden="true">swap_horiz</span>
+          <div>
+            <p class="font-title text-title-md text-on-warning-container">Transfer Antar-Cabang Bukan Transaksi Penjualan</p>
+            <p class="font-body text-body-sm text-on-warning-container">Tidak ada pembayaran antar-cabang. Persetujuan permintaan mengunci <span class="font-mono text-mono-sm">stok_dipesan</span> pada cabang penyedia hingga resi pengiriman dikirim.</p>
+          </div>
+        </section>
+
+        <!-- Workflow Tabs -->
+        <div class="flex items-center gap-gutter-sm border-b border-light-outline-variant pb-gutter-sm" role="tablist">
+          <button id="tab-permintaan" type="button" role="tab" aria-selected="true" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+            Permintaan Barang (2)
+          </button>
+          <button id="tab-pengiriman" type="button" role="tab" aria-selected="false" class="px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low">
+            Pengiriman Berjalan (2)
+          </button>
+        </div>
+
+        <!-- Panel 1: Permintaan Barang -->
+        <section id="panel-permintaan" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <div class="flex items-center gap-gutter-sm">
+                    <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">REQ-BDG-2026-042</h2>
+                    <span class="px-gutter-sm py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-md">Prioritas Tinggi</span>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Peminta: <span class="font-mono">BDG-03</span> → Penyedia: <span class="font-mono">BKS-01</span> · 27 Nov 2026</p>
+                </div>
+                <span class="px-gutter-sm py-0.5 rounded-sm bg-info-container text-on-info-container font-label text-label-md">Menunggu Persetujuan</span>
+              </header>
+              <div class="border-t border-light-outline-variant pt-gutter-sm">
+                <table class="w-full text-left border-collapse">
+                  <thead class="text-light-on-surface-variant">
+                    <tr>
+                      <th class="py-gutter-xs font-label text-label-md">Kode Part</th>
+                      <th class="py-gutter-xs font-label text-label-md">Nama Barang</th>
+                      <th class="py-gutter-xs font-label text-label-md text-right">Diminta</th>
+                      <th class="py-gutter-xs font-label text-label-md text-right">Disetujui</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant">
+                    <tr>
+                      <td class="py-gutter-xs font-mono text-mono-sm text-light-primary">PRT-0041</td>
+                      <td class="py-gutter-xs font-body text-body-md">Busi Iridium IX Brio</td>
+                      <td class="py-gutter-xs font-body text-body-md text-right tabular-nums">40 Pcs</td>
+                      <td class="py-gutter-xs font-body text-body-md text-right tabular-nums font-semibold">40 Pcs</td>
+                    </tr>
+                    <tr>
+                      <td class="py-gutter-xs font-mono text-mono-sm text-light-primary">PRT-0014</td>
+                      <td class="py-gutter-xs font-body text-body-md">Kampas Rem Depan Avanza</td>
+                      <td class="py-gutter-xs font-body text-body-md text-right tabular-nums">20 Set</td>
+                      <td class="py-gutter-xs font-body text-body-md text-right tabular-nums font-semibold">20 Set</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                <button type="button" class="px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low">Revisi Jumlah</button>
+                <button type="button" onclick="alert(&#39;Permintaan REQ-BDG-2026-042 disetujui! stok_dipesan di BKS-01 diperbarui.&#39;)" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container">Setujui &amp; Buat Pengiriman</button>
+              </footer>
+            </article>
+          </div>
+
+          <!-- Form Ajukan Permintaan Baru -->
+          <form class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md text-light-on-surface">Ajukan Permintaan Baru</h2>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface">Cabang Peminta</span>
+              <select class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md">
+                <option>BDG-03 — Cabang Bandung</option>
+                <option>SBY-02 — Cabang Surabaya</option>
+                <option>SMG-04 — Cabang Semarang</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface">Cabang Penyedia</span>
+              <select class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md">
+                <option>BKS-01 — Bekasi Pusat</option>
+                <option>SBY-02 — Cabang Surabaya</option>
+              </select>
+            </label>
+            <div class="grid grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-light-on-surface">Kode Part</span>
+                <input type="text" value="PRT-0041" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-mono text-mono-md">
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-light-on-surface">Jumlah Diminta</span>
+                <input type="number" value="25" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">
+              </label>
+            </div>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface">Prioritas</span>
+              <select class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md">
+                <option>Tinggi (Stok Menipis)</option>
+                <option>Normal (Restock Rutin)</option>
+              </select>
+            </label>
+            <button type="button" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container">Kirim Permintaan ke Penyedia</button>
+          </form>
+        </section>
+
+        <!-- Panel 2: Pengiriman Berjalan (Hidden by default) -->
+        <section id="panel-pengiriman" class="hidden flex-col gap-gutter-md">
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                  <tr>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">No. Pengiriman</th>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">Asal → Tujuan</th>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">Ekspedisi &amp; Resi</th>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">Dikirim Oleh</th>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-outline-variant">
+                  <tr>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-md text-light-primary">SHP-BKS-2026-109</td>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm">BKS-01 → SBY-02</td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <p class="font-body text-body-md">JNE Trucking</p>
+                      <p class="font-mono text-mono-sm text-light-on-surface-variant">JTR-884120991</p>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md">Hendra Wijaya</td>
+                    <td class="px-gutter-md py-gutter-sm"><span class="px-gutter-sm py-0.5 rounded-sm bg-info-container text-on-info-container font-label text-label-md">Dalam Perjalanan</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-md text-light-primary">SHP-BKS-2026-104</td>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm">BKS-01 → SMG-04</td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <p class="font-body text-body-md">Armada Internal</p>
+                      <p class="font-mono text-mono-sm text-light-on-surface-variant">INT-BKS-0048</p>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md">Budi Santoso</td>
+                    <td class="px-gutter-md py-gutter-sm"><span class="px-gutter-sm py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-md">Tiba di Tujuan</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const tabPerm = document.getElementById('tab-permintaan');
+    const tabPeng = document.getElementById('tab-pengiriman');
+    const panelPerm = document.getElementById('panel-permintaan');
+    const panelPeng = document.getElementById('panel-pengiriman');
+
+    tabPerm.addEventListener('click', () => {
+      panelPerm.classList.remove('hidden');
+      panelPeng.classList.add('hidden');
+      tabPerm.className = 'px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg';
+      tabPeng.className = 'px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low';
+    });
+    tabPeng.addEventListener('click', () => {
+      panelPeng.classList.remove('hidden');
+      panelPeng.classList.add('flex');
+      panelPerm.classList.add('hidden');
+      tabPeng.className = 'px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg';
+      tabPerm.className = 'px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low';
+    });
+  </script>
+
+
+</body></html>

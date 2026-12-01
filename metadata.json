@@ -1,0 +1,6 @@
+{
+  "name": "OtoPart Distribusi",
+  "description": "Sistem Manajemen Permintaan, Pengiriman Antar-Cabang, Stok Terdistribusi, Kasir, dan Penerimaan QC OtoPart Distribusi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
