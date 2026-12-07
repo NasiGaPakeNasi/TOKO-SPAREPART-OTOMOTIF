@@ -1,4 +1,4 @@
-export type BranchCode = 'BKS-01' | 'BDG-03' | 'SBY-02' | 'SMG-04';
+export type BranchCode = 'BKS-01' | 'BDG-03' | 'SBY-02' | 'SMG-04' | 'JKT-05' | 'MLG-06';
 
 export type NavSection =
   | 'stok'
