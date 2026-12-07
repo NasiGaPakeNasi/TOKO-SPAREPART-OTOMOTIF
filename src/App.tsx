@@ -21,8 +21,8 @@ import {
 
 const API_URL = 'http://localhost:5000/api';
 
-const FALLBACK_BRANCHES: BranchNode[] = [
-  { code: 'BKS-01', name: 'Pusat Bekasi', role: 'Pusat', city: 'Bekasi', lastSync: '-', status: 'Online' },
+const OFFLINE_BRANCHES: BranchNode[] = [
+  { code: 'BKS-01', name: 'Pusat Bekasi', role: 'Pusat', city: 'Bekasi', lastSync: '-', status: 'Sinkronisasi' },
   { code: 'JKT-05', name: 'Toko Jakarta', role: 'Cabang', city: 'Jakarta', lastSync: '-', status: 'Sinkronisasi' },
   { code: 'SMG-04', name: 'Toko Semarang', role: 'Cabang', city: 'Semarang', lastSync: '-', status: 'Sinkronisasi' },
   { code: 'SBY-02', name: 'Toko Surabaya', role: 'Cabang', city: 'Surabaya', lastSync: '-', status: 'Sinkronisasi' },
@@ -64,7 +64,7 @@ export default function App() {
   const [activeNav, setActiveNav] = useState<NavSection>('transfer');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [branches, setBranches] = useState<BranchNode[]>(FALLBACK_BRANCHES);
+  const [branches, setBranches] = useState<BranchNode[]>(OFFLINE_BRANCHES);
   const [catalog, setCatalog] = useState<PartCatalogItem[]>(FALLBACK_CATALOG);
   const [stock, setStock] = useState<NodeStockItem[]>([]);
   const [requests, setRequests] = useState<TransferRequest[]>([]);
@@ -72,35 +72,42 @@ export default function App() {
   const [sales, setSales] = useState<SalesTransaction[]>([]);
   const [highlightedQcShipmentId, setHighlightedQcShipmentId] = useState<string | null>(null);
   const [lastSyncedLabel, setLastSyncedLabel] = useState<string>('Menghubungkan...');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; isError?: boolean } | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
+  const showToast = (msg: string, isError = false) => {
+    setToast({ msg, isError });
     setTimeout(() => {
-      setToastMessage((curr) => (curr === msg ? null : curr));
+      setToast((curr) => (curr?.msg === msg ? null : curr));
     }, 5000);
   };
 
   const fetchClusterData = async () => {
     try {
-      const res = await fetch(`${API_URL}/sync`);
+      const res = await fetch(`${API_URL}/sync`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
 
-      if (data.branches?.length) setBranches(data.branches);
-      if (data.catalog?.length) setCatalog(data.catalog);
-      if (data.stock) setStock(data.stock);
-      if (data.requests) setRequests(data.requests);
-      if (data.shipments) setShipments(data.shipments);
-      if (data.sales) setSales(data.sales);
+      if (data.branches?.length) {
+        setBranches(data.branches);
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        setLastSyncedLabel(`Sinkron: ${hh}:${mm}:${ss} WIB`);
+      } else {
+        setBranches(OFFLINE_BRANCHES);
+        setLastSyncedLabel('MongoDB Terputus');
+      }
 
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      setLastSyncedLabel(`Sinkron: ${hh}:${mm} WIB`);
-    } catch (err) {
-      setLastSyncedLabel('Backend Offline');
-      console.error('Gagal narik data dari backend:', err);
+      if (data.catalog?.length) setCatalog(data.catalog);
+      setStock(data.stock || []);
+      setRequests(data.requests || []);
+      setShipments(data.shipments || []);
+      setSales(data.sales || []);
+    } catch {
+      setBranches(OFFLINE_BRANCHES);
+      setStock([]);
+      setLastSyncedLabel('Backend / DB Offline');
     } finally {
       setIsLoading(false);
     }
@@ -108,28 +115,30 @@ export default function App() {
 
   useEffect(() => {
     fetchClusterData();
+    // Cek ulang status database setiap 5 detik secara otomatis
+    const interval = setInterval(fetchClusterData, 5000);
+    return () => clearInterval(interval);
   }, []);
 
-  const handleReviseRequest = (
+  const handleReviseRequest = async (
     requestId: string,
     updatedItems: TransferRequestLine[]
   ) => {
-    setRequests((prev) =>
-      prev.map((req) =>
-        req.id === requestId ? { ...req, items: updatedItems } : req
-      )
-    );
-
-    fetch(`${API_URL}/requests/${requestId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: updatedItems }),
-    }).catch((err) => console.error('Gagal simpan revisi:', err));
-
-    showToast(`Jumlah disetujui untuk ${requestId} berhasil diperbarui.`);
+    try {
+      const res = await fetch(`${API_URL}/requests/${requestId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: updatedItems }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error || 'Gagal revisi');
+      await fetchClusterData();
+      showToast(`Jumlah disetujui untuk ${requestId} berhasil diperbarui di database.`);
+    } catch (err: any) {
+      showToast(`Gagal menyimpan revisi: ${err.message}`, true);
+    }
   };
 
-  const handleApproveAndDispatch = ({
+  const handleApproveAndDispatch = async ({
     requestId,
     courier,
     trackingNumber,
@@ -142,27 +151,6 @@ export default function App() {
   }) => {
     const targetReq = requests.find((r) => r.id === requestId);
     if (!targetReq) return;
-
-    setStock((prevStock) =>
-      prevStock.map((item) => {
-        if (item.branchCode !== targetReq.providerBranch) return item;
-        const matchedLine = targetReq.items.find(
-          (l) => l.partCode === item.partCode
-        );
-        if (!matchedLine || matchedLine.approvedQty <= 0) return item;
-        return {
-          ...item,
-          stokDipesan: item.stokDipesan + matchedLine.approvedQty,
-          updatedAt: 'Baru saja',
-        };
-      })
-    );
-
-    setRequests((prev) =>
-      prev.map((req) =>
-        req.id === requestId ? { ...req, status: 'Disetujui & Dikirim' } : req
-      )
-    );
 
     const nextNumber = 110 + shipments.length;
     const providerPrefix = targetReq.providerBranch.split('-')[0];
@@ -191,20 +179,23 @@ export default function App() {
         })),
     };
 
-    setShipments((prev) => [newShipment, ...prev]);
-
-    fetch(`${API_URL}/dispatch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requestId, shipment: newShipment }),
-    }).catch((err) => console.error('Gagal kirim data dispatch:', err));
-
-    showToast(
-      `Permintaan ${requestId} disetujui! stok_dipesan di ${targetReq.providerBranch} dikunci & resi ${newShipmentId} dibuat.`
-    );
+    try {
+      const res = await fetch(`${API_URL}/dispatch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId, shipment: newShipment }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error || 'Gagal kirim');
+      await fetchClusterData();
+      showToast(
+        `Permintaan ${requestId} disetujui! stok_dipesan di ${targetReq.providerBranch} dikunci & resi ${newShipmentId} dibuat.`
+      );
+    } catch (err: any) {
+      showToast(`Gagal memproses pengiriman: ${err.message}`, true);
+    }
   };
 
-  const handleCreateRequest = ({
+  const handleCreateRequest = async ({
     requesterBranch,
     providerBranch,
     priority,
@@ -232,31 +223,31 @@ export default function App() {
       items,
     };
 
-    setRequests((prev) => [newReq, ...prev]);
-
-    fetch(`${API_URL}/requests`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newReq),
-    }).catch((err) => console.error('Gagal simpan permintaan baru:', err));
-
-    showToast(
-      `Permintaan ${newId} berhasil dikirim dari ${requesterBranch} ke ${providerBranch}.`
-    );
+    try {
+      const res = await fetch(`${API_URL}/requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newReq),
+      });
+      if (!res.ok) throw new Error((await res.json()).error || 'Gagal simpan');
+      await fetchClusterData();
+      showToast(`Permintaan ${newId} berhasil disimpan ke database.`);
+    } catch (err: any) {
+      showToast(`Gagal mengirim permintaan: ${err.message}`, true);
+    }
   };
 
-  const handleMarkShipmentArrived = (shipmentId: string) => {
-    setShipments((prev) =>
-      prev.map((s) =>
-        s.id === shipmentId ? { ...s, status: 'Tiba di Tujuan' } : s
-      )
-    );
-
-    fetch(`${API_URL}/shipments/${shipmentId}/arrive`, {
-      method: 'PATCH',
-    }).catch((err) => console.error('Gagal update status tiba:', err));
-
-    showToast(`Pengiriman ${shipmentId} ditandai Tiba di Tujuan dan siap masuk QC.`);
+  const handleMarkShipmentArrived = async (shipmentId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/shipments/${shipmentId}/arrive`, {
+        method: 'PATCH',
+      });
+      if (!res.ok) throw new Error((await res.json()).error || 'Gagal update');
+      await fetchClusterData();
+      showToast(`Pengiriman ${shipmentId} ditandai Tiba di Tujuan dan siap masuk QC.`);
+    } catch (err: any) {
+      showToast(`Gagal update status tiba: ${err.message}`, true);
+    }
   };
 
   const handleGoToQc = (shipmentId: string) => {
@@ -264,7 +255,7 @@ export default function App() {
     setActiveNav('qc');
   };
 
-  const handleConfirmQc = ({
+  const handleConfirmQc = async ({
     shipmentId,
     inspectorName,
     notes,
@@ -278,63 +269,23 @@ export default function App() {
     const targetShp = shipments.find((s) => s.id === shipmentId);
     if (!targetShp) return;
 
-    setStock((prevStock) =>
-      prevStock.map((entry) => {
-        const line = targetShp.items.find((i) => i.partCode === entry.partCode);
-        if (!line) return entry;
-        const receivedGood = receivedQtys[line.partCode] ?? line.qty;
-
-        if (entry.branchCode === targetShp.originBranch) {
-          return {
-            ...entry,
-            stokFisik: Math.max(0, entry.stokFisik - line.qty),
-            stokDipesan: Math.max(0, entry.stokDipesan - line.qty),
-            updatedAt: 'Baru saja',
-          };
-        }
-
-        if (entry.branchCode === targetShp.destinationBranch) {
-          return {
-            ...entry,
-            stokFisik: entry.stokFisik + receivedGood,
-            updatedAt: 'Baru saja',
-          };
-        }
-
-        return entry;
-      })
-    );
-
-    setShipments((prev) =>
-      prev.map((s) =>
-        s.id === shipmentId
-          ? {
-              ...s,
-              status: 'Selesai QC',
-              qcBy: inspectorName,
-              qcNotes: notes,
-              qcDate: new Date().toLocaleDateString('id-ID', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric',
-              }),
-            }
-          : s
-      )
-    );
-
-    fetch(`${API_URL}/qc`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ shipment: targetShp, receivedQtys }),
-    }).catch((err) => console.error('Gagal konfirmasi QC ke database:', err));
-
-    showToast(
-      `QC ${shipmentId} selesai. Stok fisik ${targetShp.destinationBranch} bertambah & stok_dipesan di ${targetShp.originBranch} dilepas.`
-    );
+    try {
+      const res = await fetch(`${API_URL}/qc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shipment: targetShp, receivedQtys, inspectorName, notes }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error || 'Gagal QC');
+      await fetchClusterData();
+      showToast(
+        `QC ${shipmentId} selesai. Stok fisik ${targetShp.destinationBranch} bertambah & stok_dipesan di ${targetShp.originBranch} dilepas.`
+      );
+    } catch (err: any) {
+      showToast(`Gagal konfirmasi QC: ${err.message}`, true);
+    }
   };
 
-  const handleCompleteSale = ({
+  const handleCompleteSale = async ({
     branchCode,
     customerName,
     paymentMethod,
@@ -345,19 +296,6 @@ export default function App() {
     paymentMethod: 'Tunai' | 'QRIS' | 'Transfer Bank';
     items: SalesTransactionLine[];
   }) => {
-    setStock((prevStock) =>
-      prevStock.map((entry) => {
-        if (entry.branchCode !== branchCode) return entry;
-        const line = items.find((i) => i.partCode === entry.partCode);
-        if (!line) return entry;
-        return {
-          ...entry,
-          stokFisik: Math.max(0, entry.stokFisik - line.qty),
-          updatedAt: 'Baru saja',
-        };
-      })
-    );
-
     const totalAmount = items.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
     const branchPrefix = branchCode.split('-')[0];
     const newInvoice: SalesTransaction = {
@@ -370,20 +308,23 @@ export default function App() {
       items,
     };
 
-    setSales((prev) => [newInvoice, ...prev]);
-
-    fetch(`${API_URL}/sales`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ invoice: newInvoice }),
-    }).catch((err) => console.error('Gagal simpan transaksi kasir:', err));
-
-    showToast(`Transaksi ${newInvoice.id} berhasil dicatat dan stok ${branchCode} diperbarui.`);
+    try {
+      const res = await fetch(`${API_URL}/sales`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoice: newInvoice }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error || 'Gagal simpan transaksi');
+      await fetchClusterData();
+      showToast(`Transaksi ${newInvoice.id} berhasil tercatat di database ${branchCode}.`);
+    } catch (err: any) {
+      showToast(`Transaksi ditolak (DB Offline): ${err.message}`, true);
+    }
   };
 
   const handleSyncAllNodes = async () => {
     await fetchClusterData();
-    showToast('Seluruh node cabang aktif tersinkron.');
+    showToast('Sinkronisasi node selesai.');
   };
 
   const pendingRequestsCount = requests.filter(
@@ -415,21 +356,23 @@ export default function App() {
         />
 
         <main className="flex-1 p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
-          {toastMessage && (
+          {toast && (
             <div
               role="status"
               aria-live="polite"
-              className="bg-light-primary text-light-on-primary px-gutter-lg py-gutter-md rounded-xl flex items-center justify-between gap-gutter-md"
+              className={`${
+                toast.isError ? 'bg-red-700 text-white' : 'bg-light-primary text-light-on-primary'
+              } px-gutter-lg py-gutter-md rounded-xl flex items-center justify-between gap-gutter-md`}
             >
               <div className="flex items-center gap-gutter-sm">
                 <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                  check_circle
+                  {toast.isError ? 'error' : 'check_circle'}
                 </span>
-                <p className="font-body text-body-md">{toastMessage}</p>
+                <p className="font-body text-body-md">{toast.msg}</p>
               </div>
               <button
                 type="button"
-                onClick={() => setToastMessage(null)}
+                onClick={() => setToast(null)}
                 className="font-label text-label-md underline shrink-0"
               >
                 Tutup
@@ -484,7 +427,7 @@ export default function App() {
                   onMarkArrived={handleMarkShipmentArrived}
                   onConfirmQc={handleConfirmQc}
                 />
-              )}[]
+              )}
             </>
           )}
         </main>
