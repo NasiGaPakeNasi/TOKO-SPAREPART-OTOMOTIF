@@ -20,6 +20,7 @@ import {
 } from './types/inventory';
 
 const API_URL = 'http://localhost:5000/api';
+const MASTER_NODE: BranchCode = 'BKS-01';
 
 const OFFLINE_BRANCHES: BranchNode[] = [
   { code: 'BKS-01', name: 'Pusat Bekasi', role: 'Pusat', city: 'Bekasi', lastSync: '-', status: 'Sinkronisasi' },
@@ -61,7 +62,8 @@ const HEADER_META: Record<NavSection, { title: string; subtitle: string }> = {
 };
 
 export default function App() {
-  const [activeNav, setActiveNav] = useState<NavSection>('transfer');
+  const [activeNode, setActiveNode] = useState<BranchCode>(MASTER_NODE);
+  const [activeNav, setActiveNav] = useState<NavSection>('stok');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [branches, setBranches] = useState<BranchNode[]>(OFFLINE_BRANCHES);
@@ -74,16 +76,23 @@ export default function App() {
   const [lastSyncedLabel, setLastSyncedLabel] = useState<string>('Menghubungkan...');
   const [toast, setToast] = useState<{ msg: string; isError?: boolean } | null>(null);
 
+  const isMaster = activeNode === MASTER_NODE;
+
   const showToast = (msg: string, isError = false) => {
     setToast({ msg, isError });
     setTimeout(() => {
       setToast((curr) => (curr?.msg === msg ? null : curr));
-    }, 5000);
+    }, 5500);
   };
 
-  const fetchClusterData = async () => {
+  const fetchClusterData = async (targetNode: BranchCode = activeNode) => {
     try {
-      const res = await fetch(`${API_URL}/sync`, { cache: 'no-store' });
+      const res = await fetch(`${API_URL}/sync`, {
+        cache: 'no-store',
+        headers: {
+          'x-active-node': targetNode,
+        },
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
 
@@ -114,11 +123,21 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetchClusterData();
-    // Cek ulang status database setiap 5 detik secara otomatis
-    const interval = setInterval(fetchClusterData, 5000);
+    fetchClusterData(activeNode);
+    const interval = setInterval(() => fetchClusterData(activeNode), 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [activeNode]);
+
+  const handleSwitchNode = (nextNode: BranchCode) => {
+    setActiveNode(nextNode);
+    setIsLoading(true);
+    fetchClusterData(nextNode);
+    const roleLabel =
+      nextNode === MASTER_NODE
+        ? 'MASTER (Global Read · Local Write)'
+        : 'SLAVE (Local Read · Local Write)';
+    showToast(`Identitas node aktif diubah ke ${nextNode} — Mode ${roleLabel}`);
+  };
 
   const handleReviseRequest = async (
     requestId: string,
@@ -127,14 +146,19 @@ export default function App() {
     try {
       const res = await fetch(`${API_URL}/requests/${requestId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-active-node': activeNode,
+        },
         body: JSON.stringify({ items: updatedItems }),
       });
-      if (!res.ok) throw new Error((await res.json()).error || 'Gagal revisi');
-      await fetchClusterData();
-      showToast(`Jumlah disetujui untuk ${requestId} berhasil diperbarui di database.`);
-    } catch (err: any) {
-      showToast(`Gagal menyimpan revisi: ${err.message}`, true);
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'Gagal revisi');
+      await fetchClusterData(activeNode);
+      showToast(`Jumlah disetujui untuk ${requestId} berhasil diperbarui.`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan revisi';
+      showToast(msg, true);
     }
   };
 
@@ -182,16 +206,21 @@ export default function App() {
     try {
       const res = await fetch(`${API_URL}/dispatch`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-active-node': activeNode,
+        },
         body: JSON.stringify({ requestId, shipment: newShipment }),
       });
-      if (!res.ok) throw new Error((await res.json()).error || 'Gagal kirim');
-      await fetchClusterData();
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'Gagal kirim');
+      await fetchClusterData(activeNode);
       showToast(
         `Permintaan ${requestId} disetujui! stok_dipesan di ${targetReq.providerBranch} dikunci & resi ${newShipmentId} dibuat.`
       );
-    } catch (err: any) {
-      showToast(`Gagal memproses pengiriman: ${err.message}`, true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal memproses pengiriman';
+      showToast(msg, true);
     }
   };
 
@@ -226,14 +255,19 @@ export default function App() {
     try {
       const res = await fetch(`${API_URL}/requests`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-active-node': activeNode,
+        },
         body: JSON.stringify(newReq),
       });
-      if (!res.ok) throw new Error((await res.json()).error || 'Gagal simpan');
-      await fetchClusterData();
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'Gagal simpan');
+      await fetchClusterData(activeNode);
       showToast(`Permintaan ${newId} berhasil disimpan ke database.`);
-    } catch (err: any) {
-      showToast(`Gagal mengirim permintaan: ${err.message}`, true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengirim permintaan';
+      showToast(msg, true);
     }
   };
 
@@ -241,12 +275,17 @@ export default function App() {
     try {
       const res = await fetch(`${API_URL}/shipments/${shipmentId}/arrive`, {
         method: 'PATCH',
+        headers: {
+          'x-active-node': activeNode,
+        },
       });
-      if (!res.ok) throw new Error((await res.json()).error || 'Gagal update');
-      await fetchClusterData();
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'Gagal update');
+      await fetchClusterData(activeNode);
       showToast(`Pengiriman ${shipmentId} ditandai Tiba di Tujuan dan siap masuk QC.`);
-    } catch (err: any) {
-      showToast(`Gagal update status tiba: ${err.message}`, true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal update status tiba';
+      showToast(msg, true);
     }
   };
 
@@ -272,16 +311,21 @@ export default function App() {
     try {
       const res = await fetch(`${API_URL}/qc`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-active-node': activeNode,
+        },
         body: JSON.stringify({ shipment: targetShp, receivedQtys, inspectorName, notes }),
       });
-      if (!res.ok) throw new Error((await res.json()).error || 'Gagal QC');
-      await fetchClusterData();
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'Gagal QC');
+      await fetchClusterData(activeNode);
       showToast(
         `QC ${shipmentId} selesai. Stok fisik ${targetShp.destinationBranch} bertambah & stok_dipesan di ${targetShp.originBranch} dilepas.`
       );
-    } catch (err: any) {
-      showToast(`Gagal konfirmasi QC: ${err.message}`, true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal konfirmasi QC';
+      showToast(msg, true);
     }
   };
 
@@ -311,20 +355,25 @@ export default function App() {
     try {
       const res = await fetch(`${API_URL}/sales`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-active-node': activeNode,
+        },
         body: JSON.stringify({ invoice: newInvoice }),
       });
-      if (!res.ok) throw new Error((await res.json()).error || 'Gagal simpan transaksi');
-      await fetchClusterData();
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'Gagal simpan transaksi');
+      await fetchClusterData(activeNode);
       showToast(`Transaksi ${newInvoice.id} berhasil tercatat di database ${branchCode}.`);
-    } catch (err: any) {
-      showToast(`Transaksi ditolak (DB Offline): ${err.message}`, true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Transaksi ditolak';
+      showToast(msg, true);
     }
   };
 
   const handleSyncAllNodes = async () => {
-    await fetchClusterData();
-    showToast('Sinkronisasi node selesai.');
+    await fetchClusterData(activeNode);
+    showToast(`Sinkronisasi node selesai (${isMaster ? 'Global Read' : `Local Read ${activeNode}`}).`);
   };
 
   const pendingRequestsCount = requests.filter(
@@ -335,6 +384,11 @@ export default function App() {
   ).length;
 
   const currentHeader = HEADER_META[activeNav];
+
+  // Pembatasan tampilan UI berdasarkan Read Policy:
+  // Master melihat semua cabang; Slave hanya melihat cabang miliknya sendiri
+  const ownBranchOnly = branches.filter((b) => b.code === activeNode);
+  const stockViewBranches = isMaster ? branches : ownBranchOnly;
 
   return (
     <div className="min-h-screen flex bg-light-surface text-light-on-surface">
@@ -354,6 +408,47 @@ export default function App() {
           lastSyncedLabel={lastSyncedLabel}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
+
+        {/* Bar Simulasi Identitas Node & Read/Write Policy */}
+        <div className="bg-white border-b border-slate-200 px-gutter-lg py-3">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-label text-label-md font-semibold text-slate-700">
+                Identitas Node Aktif:
+              </span>
+              <select
+                aria-label="Pilih Identitas Node Aktif"
+                value={activeNode}
+                onChange={(e) => handleSwitchNode(e.target.value as BranchCode)}
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                {branches.map((b) => (
+                  <option key={b.code} value={b.code}>
+                    {b.code} · {b.name} ({b.code === MASTER_NODE ? 'MASTER' : 'SLAVE'})
+                  </option>
+                ))}
+              </select>
+
+              <span
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                  isMaster
+                    ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                    : 'bg-amber-100 text-amber-800 border border-amber-200'
+                }`}
+              >
+                {isMaster
+                  ? 'MASTER · Global Read (Semua Node) | Local Write'
+                  : `SLAVE · Local Read & Write (Hanya ${activeNode})`}
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-500">
+              {isMaster
+                ? 'Akses penuh pemantauan seluruh cabang; aksi tulis dibatasi ke node BKS-01.'
+                : `Data stok, kasir, dan persetujuan cabang lain dikunci dari ${activeNode}.`}
+            </p>
+          </div>
+        </div>
 
         <main className="flex-1 p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
           {toast && (
@@ -382,7 +477,7 @@ export default function App() {
 
           {isLoading ? (
             <div className="p-8 text-center font-body text-body-md">
-              Menarik data dari node MongoDB Tailscale...
+              Menarik data sesuai policy node {activeNode}...
             </div>
           ) : (
             <>
@@ -403,7 +498,7 @@ export default function App() {
 
               {activeNav === 'stok' && (
                 <StokSinkronisasiView
-                  branches={branches}
+                  branches={stockViewBranches}
                   catalog={catalog}
                   stock={stock}
                   onSyncAllNodes={handleSyncAllNodes}
@@ -412,7 +507,7 @@ export default function App() {
 
               {activeNav === 'kasir' && (
                 <KasirPenjualanView
-                  branches={branches}
+                  branches={ownBranchOnly}
                   catalog={catalog}
                   stock={stock}
                   sales={sales}

@@ -3,7 +3,12 @@ const cors = require('cors');
 const { connections, getDB } = require('./db');
 
 const app = express();
-app.use(cors());
+app.use(
+  cors({
+    origin: '*',
+    allowedHeaders: ['Content-Type', 'x-active-node'],
+  })
+);
 app.use(express.json());
 
 const TO_UI_BRANCH = {
@@ -19,8 +24,17 @@ const TO_DB_BRANCH = Object.fromEntries(
   Object.entries(TO_UI_BRANCH).map(([k, v]) => [v, k])
 );
 
+const MASTER_NODE = 'BKS-01';
+
+function getActiveNode(req) {
+  return String(req.headers['x-active-node'] || MASTER_NODE).toUpperCase();
+}
+
 app.get('/api/sync', async (req, res) => {
   try {
+    const activeNode = getActiveNode(req);
+    const isMaster = activeNode === MASTER_NODE;
+
     const entries = Object.entries(connections);
     const onlineNodes = new Set();
     const branchMap = new Map();
@@ -32,14 +46,14 @@ app.get('/api/sync', async (req, res) => {
 
     await Promise.allSettled(
       entries.map(async ([dbBranchCode, db]) => {
-        // 1. Ambil stok lokal node ini (sekaligus cek apakah node online)
         const stokDocs = await db.collection('stok_barang').find().toArray();
         onlineNodes.add(dbBranchCode);
 
-        const nowLabel = new Date().toLocaleTimeString('id-ID', {
-          hour: '2-digit',
-          minute: '2-digit',
-        }) + ' WIB';
+        const nowLabel =
+          new Date().toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }) + ' WIB';
 
         stokDocs.forEach((s) => {
           allStock.push({
@@ -52,7 +66,6 @@ app.get('/api/sync', async (req, res) => {
           });
         });
 
-        // 2. Ambil daftar cabang
         const cabangDocs = await db.collection('cabang').find().toArray();
         cabangDocs.forEach((c) => {
           const uiCode = TO_UI_BRANCH[c.kode_cabang];
@@ -69,7 +82,6 @@ app.get('/api/sync', async (req, res) => {
           }
         });
 
-        // 3. Ambil katalog barang (SP001 - SP008)
         const barangDocs = await db.collection('barang').find().toArray();
         barangDocs.forEach((b) => {
           if (!catalogMap.has(b.kode_part)) {
@@ -83,7 +95,6 @@ app.get('/api/sync', async (req, res) => {
           }
         });
 
-        // 4. Ambil permintaan_barang
         const reqDocs = await db.collection('permintaan_barang').find().toArray();
         reqDocs.forEach((r) => {
           if (!reqMap.has(r.no_permintaan)) {
@@ -115,11 +126,9 @@ app.get('/api/sync', async (req, res) => {
           }
         });
 
-        // 5. Ambil pengiriman_barang
         const shpDocs = await db.collection('pengiriman_barang').find().toArray();
         shpDocs.forEach((p) => rawShipments.push(p));
 
-        // 6. Ambil transaksi kasir lokal cabang
         const salesDocs = await db.collection('transaksi_keluar').find().toArray();
         salesDocs.forEach((t) => {
           allSales.push({
@@ -139,13 +148,11 @@ app.get('/api/sync', async (req, res) => {
       })
     );
 
-    // Tandai status cabang Online jika node Tailscale aktif, atau Sinkronisasi jika offline
     const branches = Array.from(branchMap.values()).map(({ dbCode, ...rest }) => ({
       ...rest,
       status: onlineNodes.has(dbCode) ? 'Online' : 'Sinkronisasi',
     }));
 
-    // Lengkapi nama barang di pengiriman memakai katalog barang
     const shpMap = new Map();
     const statusShpMap = {
       dikirim: 'Dalam Perjalanan',
@@ -179,22 +186,61 @@ app.get('/api/sync', async (req, res) => {
       }
     });
 
+    const allRequests = Array.from(reqMap.values());
+    const allShipments = Array.from(shpMap.values());
+
+    // ENFORCE READ POLICY: Master = Global Read, Slave = Local Read
+    const visibleStock = isMaster
+      ? allStock
+      : allStock.filter((s) => s.branchCode === activeNode);
+
+    const visibleSales = isMaster
+      ? allSales
+      : allSales.filter((t) => t.branchCode === activeNode);
+
+    const visibleRequests = isMaster
+      ? allRequests
+      : allRequests.filter(
+          (r) => r.requesterBranch === activeNode || r.providerBranch === activeNode
+        );
+
+    const visibleShipments = isMaster
+      ? allShipments
+      : allShipments.filter(
+          (s) => s.originBranch === activeNode || s.destinationBranch === activeNode
+        );
+
     res.json({
+      policy: {
+        activeNode,
+        role: isMaster ? 'MASTER' : 'SLAVE',
+        readScope: isMaster ? 'GLOBAL_READ' : 'LOCAL_READ',
+        writeScope: 'LOCAL_WRITE',
+      },
       branches,
       catalog: Array.from(catalogMap.values()),
-      stock: allStock,
-      requests: Array.from(reqMap.values()),
-      shipments: Array.from(shpMap.values()),
-      sales: allSales,
+      stock: visibleStock,
+      requests: visibleRequests,
+      shipments: visibleShipments,
+      sales: visibleSales,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
+// WRITE POLICY 1: Hanya node peminta itu sendiri yang boleh mengajukan permintaan
 app.post('/api/requests', async (req, res) => {
   try {
+    const activeNode = getActiveNode(req);
     const { id, requesterBranch, providerBranch, priority, items } = req.body;
+
+    if (activeNode !== requesterBranch) {
+      return res.status(403).json({
+        error: `Policy Ditolak: Node ${activeNode} tidak boleh mengajukan permintaan atas nama ${requesterBranch}.`,
+      });
+    }
+
     const dbPeminta = TO_DB_BRANCH[requesterBranch];
     const dbPenyedia = TO_DB_BRANCH[providerBranch];
 
@@ -220,7 +266,7 @@ app.post('/api/requests', async (req, res) => {
     };
 
     await getDB(dbPeminta).collection('permintaan_barang').insertOne({ ...doc });
-    if (connections[dbPenyedia]) {
+    if (connections[dbPenyedia] && connections[dbPenyedia].readyState === 1) {
       await getDB(dbPenyedia)
         .collection('permintaan_barang')
         .insertOne({ ...doc, is_replica: true });
@@ -232,9 +278,28 @@ app.post('/api/requests', async (req, res) => {
   }
 });
 
+// WRITE POLICY 2: Hanya node penyedia yang boleh merevisi jumlah disetujui
 app.patch('/api/requests/:id', async (req, res) => {
   try {
+    const activeNode = getActiveNode(req);
     const { items } = req.body;
+
+    for (const db of Object.values(connections)) {
+      if (db.readyState !== 1) continue;
+      const found = await db
+        .collection('permintaan_barang')
+        .findOne({ no_permintaan: req.params.id });
+      if (found) {
+        const providerUi = TO_UI_BRANCH[found.cabang_penyedia] || found.cabang_penyedia;
+        if (activeNode !== providerUi) {
+          return res.status(403).json({
+            error: `Policy Ditolak: Hanya node penyedia (${providerUi}) yang berhak merevisi permintaan ini.`,
+          });
+        }
+        break;
+      }
+    }
+
     const detailBaru = items.map((i) => ({
       kode_part: i.partCode,
       nama_barang: i.partName,
@@ -244,12 +309,14 @@ app.patch('/api/requests/:id', async (req, res) => {
     }));
 
     await Promise.allSettled(
-      Object.values(connections).map((db) =>
-        db.collection('permintaan_barang').updateOne(
-          { no_permintaan: req.params.id },
-          { $set: { detail_barang: detailBaru, last_synced_at: new Date() } }
+      Object.values(connections)
+        .filter((db) => db.readyState === 1)
+        .map((db) =>
+          db.collection('permintaan_barang').updateOne(
+            { no_permintaan: req.params.id },
+            { $set: { detail_barang: detailBaru, last_synced_at: new Date() } }
+          )
         )
-      )
     );
     res.json({ message: 'Revisi permintaan tersimpan' });
   } catch (err) {
@@ -257,9 +324,18 @@ app.patch('/api/requests/:id', async (req, res) => {
   }
 });
 
+// WRITE POLICY 3: Hanya node penyedia (originBranch) yang boleh menyetujui & mengunci stok_dipesan
 app.post('/api/dispatch', async (req, res) => {
   try {
+    const activeNode = getActiveNode(req);
     const { requestId, shipment } = req.body;
+
+    if (activeNode !== shipment.originBranch) {
+      return res.status(403).json({
+        error: `Policy Ditolak: Node ${activeNode} tidak berhak menyetujui pengiriman dari gudang ${shipment.originBranch}.`,
+      });
+    }
+
     const dbAsal = TO_DB_BRANCH[shipment.originBranch];
     const dbTujuan = TO_DB_BRANCH[shipment.destinationBranch];
 
@@ -271,7 +347,7 @@ app.post('/api/dispatch', async (req, res) => {
     }
 
     for (const code of [dbAsal, dbTujuan]) {
-      if (connections[code]) {
+      if (connections[code] && connections[code].readyState === 1) {
         await getDB(code)
           .collection('permintaan_barang')
           .updateOne({ no_permintaan: requestId }, { $set: { status_permintaan: 'dikirim' } });
@@ -300,7 +376,7 @@ app.post('/api/dispatch', async (req, res) => {
     };
 
     await getDB(dbAsal).collection('pengiriman_barang').insertOne({ ...shpDoc });
-    if (connections[dbTujuan]) {
+    if (connections[dbTujuan] && connections[dbTujuan].readyState === 1) {
       await getDB(dbTujuan)
         .collection('pengiriman_barang')
         .insertOne({ ...shpDoc, is_replica: true });
@@ -312,15 +388,36 @@ app.post('/api/dispatch', async (req, res) => {
   }
 });
 
+// WRITE POLICY 4: Hanya node tujuan pengiriman yang boleh menandai barang tiba
 app.patch('/api/shipments/:id/arrive', async (req, res) => {
   try {
+    const activeNode = getActiveNode(req);
+
+    for (const db of Object.values(connections)) {
+      if (db.readyState !== 1) continue;
+      const found = await db
+        .collection('pengiriman_barang')
+        .findOne({ no_pengiriman: req.params.id });
+      if (found) {
+        const destUi = TO_UI_BRANCH[found.cabang_tujuan] || found.cabang_tujuan;
+        if (activeNode !== destUi) {
+          return res.status(403).json({
+            error: `Policy Ditolak: Hanya node tujuan (${destUi}) yang berhak menandai pengiriman tiba.`,
+          });
+        }
+        break;
+      }
+    }
+
     await Promise.allSettled(
-      Object.values(connections).map((db) =>
-        db.collection('pengiriman_barang').updateOne(
-          { no_pengiriman: req.params.id },
-          { $set: { status_pengiriman: 'tiba', last_synced_at: new Date() } }
+      Object.values(connections)
+        .filter((db) => db.readyState === 1)
+        .map((db) =>
+          db.collection('pengiriman_barang').updateOne(
+            { no_pengiriman: req.params.id },
+            { $set: { status_pengiriman: 'tiba', last_synced_at: new Date() } }
+          )
         )
-      )
     );
     res.json({ message: 'Status tiba diperbarui' });
   } catch (err) {
@@ -328,16 +425,25 @@ app.patch('/api/shipments/:id/arrive', async (req, res) => {
   }
 });
 
+// WRITE POLICY 5: Hanya node tujuan pengiriman yang boleh menyelesaikan QC
 app.post('/api/qc', async (req, res) => {
   try {
+    const activeNode = getActiveNode(req);
     const { shipment, receivedQtys } = req.body;
+
+    if (activeNode !== shipment.destinationBranch) {
+      return res.status(403).json({
+        error: `Policy Ditolak: Hanya node tujuan (${shipment.destinationBranch}) yang berhak menyelesaikan QC.`,
+      });
+    }
+
     const dbAsal = TO_DB_BRANCH[shipment.originBranch];
     const dbTujuan = TO_DB_BRANCH[shipment.destinationBranch];
 
     for (const item of shipment.items) {
       const receivedGood = receivedQtys[item.partCode] ?? item.qty;
 
-      if (connections[dbAsal]) {
+      if (connections[dbAsal] && connections[dbAsal].readyState === 1) {
         await getDB(dbAsal).collection('stok_barang').updateOne(
           { kode_cabang: dbAsal, kode_part: item.partCode },
           {
@@ -347,7 +453,7 @@ app.post('/api/qc', async (req, res) => {
         );
       }
 
-      if (connections[dbTujuan]) {
+      if (connections[dbTujuan] && connections[dbTujuan].readyState === 1) {
         await getDB(dbTujuan).collection('stok_barang').updateOne(
           { kode_cabang: dbTujuan, kode_part: item.partCode },
           {
@@ -359,7 +465,7 @@ app.post('/api/qc', async (req, res) => {
     }
 
     for (const code of [dbAsal, dbTujuan]) {
-      if (connections[code]) {
+      if (connections[code] && connections[code].readyState === 1) {
         await getDB(code).collection('pengiriman_barang').updateOne(
           { no_pengiriman: shipment.id },
           { $set: { status_pengiriman: 'diterima', tanggal_diterima: new Date() } }
@@ -373,9 +479,18 @@ app.post('/api/qc', async (req, res) => {
   }
 });
 
+// WRITE POLICY 6: Hanya node itu sendiri yang boleh mencatat penjualan kasir lokal
 app.post('/api/sales', async (req, res) => {
   try {
+    const activeNode = getActiveNode(req);
     const { invoice } = req.body;
+
+    if (activeNode !== invoice.branchCode) {
+      return res.status(403).json({
+        error: `Policy Ditolak: Node ${activeNode} hanya boleh mencatat transaksi kasir cabangnya sendiri.`,
+      });
+    }
+
     const dbCabang = TO_DB_BRANCH[invoice.branchCode];
     const db = getDB(dbCabang);
 
